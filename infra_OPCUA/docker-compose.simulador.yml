@@ -1,0 +1,7 @@
+services:
+  maquina-sim:
+    build: ./simulador
+    container_name: maquina-sim
+    ports:
+      - "4840:4840"
+    restart: unless-stopped
