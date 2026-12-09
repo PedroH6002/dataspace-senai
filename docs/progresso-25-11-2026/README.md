@@ -1,4 +1,4 @@
-# Dataspace SENAI — contratação de dados entre empresas
+# Dataspace SENAI — Progresso de 25/11/2026
 
 ## 1. Objetivo
 
