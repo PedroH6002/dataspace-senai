@@ -1,0 +1,37 @@
+# Entrada anunciada aos pares pelo roteador do laboratório.
+:80 {
+	@dsp path /api/v1/dsp /api/v1/dsp/*
+	@public path /api/public /api/public/*
+	@proxy path /api/proxy /api/proxy/*
+	handle @dsp {
+		reverse_proxy {$CONNECTOR_UPSTREAM_HOST}:11003
+	}
+	handle @public {
+		reverse_proxy {$CONNECTOR_UPSTREAM_HOST}:11005
+	}
+	handle @proxy {
+		reverse_proxy {$CONNECTOR_UPSTREAM_HOST}:11006
+	}
+	respond 404
+}
+
+# Porta publicada apenas no loopback. A senha individual protege UI e gestão.
+:8080 {
+	route {
+		basic_auth {
+			operador {$ADMIN_PASSWORD_HASH}
+		}
+		request_header -Authorization
+		@gestao path /api/management /api/management/*
+		handle @gestao {
+			# O header personalizado da UI impede submissão por formulário cross-origin.
+			@semHeader not header X-Api-Key *
+			respond @semHeader 403
+			reverse_proxy {$CONNECTOR_UPSTREAM_HOST}:11002 {
+				header_up X-Api-Key {env.MANAGEMENT_API_KEY}
+				header_down -Access-Control-Allow-Origin
+			}
+		}
+		reverse_proxy {$FRONTEND_UPSTREAM_HOST}:8080
+	}
+}

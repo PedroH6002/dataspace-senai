@@ -1,5 +1,7 @@
 # Subir Consumidor A e Consumidor B — Dataspace SENAI
 
+> Guia histórico das VMs. Para o perfil de laboratório com gestão autenticada e recibos persistentes, use [o roteiro atual](laboratorio/README.md).
+
 Guia para o desenvolvedor responsável pela instalação. Preparado em **25/11/2026** para a demonstração Sovity EDC CE **16.8.1** que já funciona no DS-CORE.
 
 ## 1. Objetivo e resultado esperado

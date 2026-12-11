@@ -1,0 +1,2 @@
+# A amostra de aceite usa CRLF e seu hash faz parte da evidência de transferência.
+Infra/laboratorio/telemetria.csv -text whitespace=cr-at-eol

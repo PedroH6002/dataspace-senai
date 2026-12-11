@@ -1,0 +1,70 @@
+name: dataspace-lab
+x-nginx: &nginx
+  image: nginxinc/nginx-unprivileged@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
+
+services:
+  rotas:
+    <<: *nginx
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/pronto"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+    volumes:
+      - ./rotas.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      recepcao: {}
+      provider:
+        aliases: [edc-a, edc-b, edc-provedor, receptor-b]
+      consumer-a:
+        aliases: [edc-a, edc-b, edc-provedor]
+      consumer-b:
+        aliases: [edc-a, edc-b, edc-provedor]
+  fonte:
+    <<: *nginx
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/telemetria.csv"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+    volumes:
+      - ./fonte.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./telemetria.csv:/usr/share/nginx/html/telemetria.csv:ro
+    networks: [provider]
+  receptor:
+    image: python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+    user: "65534:65534"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8081), 2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+    environment:
+      RECEPTOR_DB: /entregas/telemetria.sqlite
+      RECEPTOR_AUTORIZACOES: /run/entregas/autorizacoes.json
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["python", "-B", "/app/receptor.py"]
+    volumes:
+      - type: bind
+        source: ${DIRETORIO_RECIBOS:?Informe um diretorio privado gravavel pelo UID 65534}
+        target: /entregas
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${DIRETORIO_AUTORIZACOES:?Informe um diretorio privado de autorizacoes}
+        target: /run/entregas
+        read_only: true
+        bind: {create_host_path: false}
+      - ./receptor.py:/app/receptor.py:ro
+    networks: [recepcao]
+
+networks:
+  provider:
+    internal: true
+  consumer-a:
+    internal: true
+  consumer-b:
+    internal: true
+  recepcao:
+    internal: true

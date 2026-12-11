@@ -1,0 +1,13 @@
+# O projeto dataspace-lab cria as redes antes de iniciar os participantes.
+services:
+  consumer:
+    networks:
+      administracao: {}
+      default:
+        aliases:
+          - entrada-${PARTICIPANT_ID:?Defina PARTICIPANT_ID}
+networks:
+  administracao: {}
+  default:
+    external: true
+    name: ${LAB_PROJECT:-dataspace-lab}_${PARTICIPANT_ID:?Defina PARTICIPANT_ID}

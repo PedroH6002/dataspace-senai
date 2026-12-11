@@ -2,3 +2,7 @@
 *.log
 .idea/
 .vscode/
+
+# Dados privados do laboratório
+/Infra/laboratorio/privado/
+/Infra/consumidores/*.env

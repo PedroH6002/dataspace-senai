@@ -1,0 +1,68 @@
+services:
+  consumer:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${HTTP_PORT:?Defina HTTP_PORT}:8080'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    environment:
+      MANAGEMENT_API_KEY: '${MANAGEMENT_API_KEY:?Defina a chave no servidor}'
+      ADMIN_PASSWORD_HASH: '${ADMIN_PASSWORD_HASH:?Informe o hash bcrypt do operador}'
+      CONNECTOR_UPSTREAM_HOST: consumer-connector
+      FRONTEND_UPSTREAM_HOST: consumer-ui
+    depends_on:
+      - consumer-ui
+      - consumer-connector
+  consumer-ui:
+    image: ghcr.io/sovity/edc-ce-ui:16.8.1@sha256:03aec9d12c05c8ac69ed7cd92e9964393103f46eb1bdfd9a09f99ec8f68e0602
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_MANAGEMENT_API_URL: /api/management
+      NEXT_PUBLIC_MANAGEMENT_API_KEY: navegador-local
+  consumer-connector:
+    image: ghcr.io/sovity/edc-ce:16.8.1@sha256:c8033df70a847ed4635c3a145e68642e2e8ce35f984d7c211b49472e04ff5a52
+    restart: unless-stopped
+    depends_on:
+      consumer-connector-db:
+        condition: service_healthy
+    environment:
+      sovity.deployment.kind: control-plane-with-integrated-data-plane
+      sovity.edc.fqdn.public: '${PUBLIC_HOST:?Defina PUBLIC_HOST}'
+      sovity.edc.fqdn.internal: localhost
+      sovity.jdbc.url: jdbc:postgresql://consumer-connector-db:5432/connector
+      sovity.jdbc.user: connector
+      sovity.jdbc.password: '${DB_PASSWORD:?Defina DB_PASSWORD}'
+      sovity.management.api.iam.kind: management-iam-api-key
+      edc.api.auth.key: '${MANAGEMENT_API_KEY:?Defina MANAGEMENT_API_KEY}'
+      sovity.edc.title: '${PARTICIPANT_NAME:?Defina PARTICIPANT_NAME}'
+      sovity.edc.description: '${PARTICIPANT_DESCRIPTION}'
+      sovity.edc.maintainer.name: SENAI
+      sovity.edc.maintainer.url: https://www.sp.senai.br
+      sovity.edc.curator.name: SENAI
+      sovity.edc.curator.url: https://www.sp.senai.br
+      sovity.edc.ui.preconfigured.counterparties: 'http://${COUNTERPARTY_HOST:-${PROVIDER_HOST:?Defina COUNTERPARTY_HOST}}/api/v1/dsp?participantId=${COUNTERPARTY_ID:-provider}'
+      sovity.dataspace.kind: sovity-mock-iam
+      edc.participant.id: '${PARTICIPANT_ID:?Defina PARTICIPANT_ID}'
+      sovity.http.protocol: 'http://'
+      edc.dsp.callback.address: 'http://${PUBLIC_HOST}/api/v1/dsp'
+      edc.dataplane.api.public.baseurl: 'http://${PUBLIC_HOST}/api/public'
+      sovity.print.config: 'false'
+      REMOTE_DEBUG: 'false'
+  consumer-connector-db:
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: connector
+      POSTGRES_PASSWORD: '${DB_PASSWORD:?Defina DB_PASSWORD}'
+      POSTGRES_DB: connector
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U connector -d connector']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    volumes:
+      - consumer-db-data:/var/lib/postgresql/data
+volumes:
+  consumer-db-data:
