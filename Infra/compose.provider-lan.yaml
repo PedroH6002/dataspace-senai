@@ -1,0 +1,11 @@
+# Usar como override do Compose existente no DS-CORE.
+services:
+  provider-connector:
+    environment:
+      sovity.edc.fqdn.public: '10.189.87.232:11000'
+      sovity.http.protocol: 'http://'
+      edc.dsp.callback.address: 'http://10.189.87.232:11000/api/v1/dsp'
+      edc.dataplane.api.public.baseurl: 'http://10.189.87.232:11000/api/public'
+      sovity.edc.title: 'Provedor - SENAI'
+      sovity.edc.description: 'Provedor de dados do piloto Dataspace SENAI'
+      sovity.edc.ui.preconfigured.counterparties: 'http://10.189.87.233:22000/api/v1/dsp?participantId=consumer-a,http://10.189.87.234:22000/api/v1/dsp?participantId=consumer-b'

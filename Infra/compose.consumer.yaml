@@ -1,0 +1,66 @@
+services:
+  consumer:
+    image: caddy:2.8
+    restart: unless-stopped
+    ports:
+      - '${HTTP_PORT:-22000}:80'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    environment:
+      CONNECTOR_UPSTREAM_HOST: consumer-connector
+      FRONTEND_UPSTREAM_HOST: consumer-ui
+    depends_on:
+      - consumer-ui
+      - consumer-connector
+  consumer-ui:
+    image: ghcr.io/sovity/edc-ce-ui:16.8.1
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_MANAGEMENT_API_URL: /api/management
+      NEXT_PUBLIC_MANAGEMENT_API_KEY: '${MANAGEMENT_API_KEY:?Defina MANAGEMENT_API_KEY}'
+  consumer-connector:
+    image: ghcr.io/sovity/edc-ce:16.8.1
+    restart: unless-stopped
+    depends_on:
+      consumer-connector-db:
+        condition: service_healthy
+    environment:
+      sovity.deployment.kind: control-plane-with-integrated-data-plane
+      sovity.edc.fqdn.public: '${PUBLIC_HOST:?Defina PUBLIC_HOST}'
+      sovity.edc.fqdn.internal: localhost
+      sovity.jdbc.url: jdbc:postgresql://consumer-connector-db:5432/connector
+      sovity.jdbc.user: connector
+      sovity.jdbc.password: '${DB_PASSWORD:?Defina DB_PASSWORD}'
+      sovity.management.api.iam.kind: management-iam-api-key
+      edc.api.auth.key: '${MANAGEMENT_API_KEY:?Defina MANAGEMENT_API_KEY}'
+      sovity.edc.title: '${PARTICIPANT_NAME:?Defina PARTICIPANT_NAME}'
+      sovity.edc.description: '${PARTICIPANT_DESCRIPTION}'
+      sovity.edc.maintainer.name: SENAI
+      sovity.edc.maintainer.url: https://www.sp.senai.br
+      sovity.edc.curator.name: SENAI
+      sovity.edc.curator.url: https://www.sp.senai.br
+      sovity.edc.ui.preconfigured.counterparties: 'http://10.189.87.232:11000/api/v1/dsp?participantId=provider'
+      sovity.dataspace.kind: sovity-mock-iam
+      edc.participant.id: '${PARTICIPANT_ID:?Defina PARTICIPANT_ID}'
+      sovity.http.protocol: 'http://'
+      edc.dsp.callback.address: 'http://${PUBLIC_HOST}/api/v1/dsp'
+      edc.dataplane.api.public.baseurl: 'http://${PUBLIC_HOST}/api/public'
+      sovity.print.config: 'false'
+      REMOTE_DEBUG: 'false'
+  consumer-connector-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: connector
+      POSTGRES_PASSWORD: '${DB_PASSWORD:?Defina DB_PASSWORD}'
+      POSTGRES_DB: connector
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U connector -d connector']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    volumes:
+      - consumer-db-data:/var/lib/postgresql/data
+volumes:
+  consumer-db-data:

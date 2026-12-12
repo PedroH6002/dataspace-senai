@@ -1,6 +1,6 @@
 # Subir Consumidor A e Consumidor B — Dataspace SENAI
 
-Guia para o desenvolvedor responsável pela instalação. Preparado em **25/11/2026** para a demonstração Sovity EDC CE **16.8.1** que já funciona no DS-CORE.
+Guia para o desenvolvedor responsável pela implantação dos consumidores em ambientes já preparados. Preparado em **25/11/2026** para a demonstração Sovity EDC CE **16.8.1** que já funciona no DS-CORE.
 
 ## 1. Objetivo e resultado esperado
 
@@ -14,7 +14,9 @@ A porta 22000 pode ser usada nas duas máquinas porque os IPs são diferentes.
 
 Cada consumidor terá quatro containers próprios: Caddy, frontend, conector Java e PostgreSQL. Cada máquina terá seu próprio volume de banco.
 
-**Estado anterior confirmado:** os oito containers da demo estavam no DS-CORE. O SSH do Consumidor A funcionou, mas o Docker estava ausente. A instalação dos consumidores deste pacote ainda precisa ser executada e validada na rede da escola.
+**Ponto de partida atualizado pela equipe:** os ambientes do Provedor, Consumidor A e Consumidor B já estão prontos, com Docker, Docker Compose e acesso SSH disponíveis. Este guia começa pela configuração e implantação dos participantes. A separação dos conectores, sua inicialização por este pacote e a comunicação EDC entre servidores ainda devem ser validadas na implantação.
+
+**Não é necessário reinstalar Docker, Compose ou o sistema operacional para seguir este README.**
 
 Este pacote cria consumidores novos, com bancos novos. Não migra contratos, ativos, políticas ou segredos do consumidor antigo do DS-CORE. Se esses dados precisarem ser mantidos, faça uma migração específica antes de aposentar a instância antiga.
 
@@ -57,18 +59,21 @@ No PowerShell de 64 bits, use `ssh` ou substitua `Sysnative` por `System32`. Dig
 
 Os comandos Linux seguintes são executados **depois do login SSH**, no servidor correspondente. Use `hostname` e `hostname -I` para conferir a máquina.
 
-## 4. Preparar cada consumidor: sistema, rede e Docker
+## 4. Conferência rápida dos ambientes já preparados
 
-Confira:
+**Pré-requisito informado pela equipe: os três ambientes já estão preparados, com Docker, Docker Compose e SSH disponíveis.** A instalação dessas ferramentas está fora do escopo deste procedimento.
+
+Em cada servidor consumidor, confira a identidade da máquina e a disponibilidade das ferramentas existentes:
 
 ```bash
 hostname
 hostname -I
-cat /etc/os-release
-uname -m
+docker version
+docker compose version
+openssl version
 ```
 
-Os comandos de instalação abaixo foram preparados para **Ubuntu 24.04 / x86_64**. Se B usar outro sistema, adapte a instalação pela documentação oficial antes de seguir.
+O `openssl` é usado pelo script `preparar.sh` para gerar credenciais. `docker version` deve mostrar cliente e servidor. Se alguma ferramenta não responder, registre o problema para a equipe de infraestrutura antes de implantar; este guia não reinstala o ambiente.
 
 Teste o acesso ao provedor, em A e depois em B:
 
@@ -80,56 +85,7 @@ ping -c 4 10.189.87.232
 curl -I --max-time 10 http://10.189.87.232:11000/
 ```
 
-ICMP pode estar filtrado: ping falhar e HTTP responder não significa ausência de comunicação. O conector precisa de TCP/HTTP.
-
-Confira o Docker antes de instalar:
-
-```bash
-docker version
-docker compose version
-```
-
-Se ele já responder com cliente e servidor, prossiga para o envio dos arquivos. Caso retorne `docker: command not found`, instale como root, um bloco por vez:
-
-```bash
-apt update
-apt install -y ca-certificates curl openssl
-```
-
-```bash
-install -m 0755 -d /etc/apt/keyrings
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-chmod a+r /etc/apt/keyrings/docker.asc
-```
-
-Copie o bloco inteiro, incluindo `EOF_APT`:
-
-```bash
-cat > /etc/apt/sources.list.d/docker.sources <<'EOF_APT'
-Types: deb
-URIs: https://download.docker.com/linux/ubuntu
-Suites: noble
-Components: stable
-Architectures: amd64
-Signed-By: /etc/apt/keyrings/docker.asc
-EOF_APT
-```
-
-```bash
-apt update
-apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-systemctl enable --now docker
-```
-
-Verifique:
-
-```bash
-docker version
-docker compose version
-docker run --rm hello-world
-```
-
-O esperado é cliente e servidor em `docker version`, versão do Compose e `Hello from Docker!` no último teste. Se houver erro, registre-o antes de continuar. Os ambientes são containers Linux: falhas de permissão, cgroups ou runtime podem depender da configuração que a TI liberou no host.
+ICMP pode estar filtrado: ping falhar e HTTP responder não significa ausência de comunicação. O conector precisa de TCP/HTTP. Após essa conferência, siga para o envio dos arquivos.
 
 ## 5. Enviar os arquivos do Windows para os consumidores
 
@@ -393,7 +349,7 @@ Um `up -d` sem seleção de serviços também iniciaria o consumidor antigo defi
 | Sintoma | Verificação / ação |
 | --- | --- |
 | SSH não reconhecido no PowerShell x86 | Use o caminho `Sysnative` informado na seção 3 |
-| Docker ausente | Execute a instalação e valide com `hello-world` |
+| Docker ou Compose não respondem | O ambiente é considerado preparado. Encaminhe a falha à infraestrutura antes de implantar; registre a saída do comando |
 | Falha de download / `unauthorized` no GHCR | Verifique saída para o registro e a autorização da imagem. Quando exigido pela organização, autentique com `docker login ghcr.io` usando credenciais próprias. Outra opção é transferir imagens com `docker save` e `docker load` |
 | Porta 22000 já em uso | Confira `docker ps` e `ss -lntp`; identifique o processo antes de trocar ou encerrar algo |
 | Interface em branco por IP | Confira que o Caddyfile começa com `:80 {`, exatamente nessa ordem |
@@ -415,7 +371,7 @@ Para atualizar variáveis de ambiente, use `up -d` nos serviços afetados. `rest
 
 Sim: mantenha os arquivos de configuração e o código no computador do desenvolvedor, revise as alterações e versione-os no Git. Envie os arquivos revisados ao servidor por SCP. O `.env` com as credenciais reais permanece em cada servidor.
 
-Este pacote usa imagens oficiais existentes: editar YAML/Caddyfile não exige compilar o backend ou o frontend. Para alterações de código do front, o fluxo será editar localmente, testar, construir uma imagem personalizada com tag de versão e distribuí-la aos servidores por registro ou `docker save`/`docker load`. Essa nova imagem é uma etapa separada da instalação descrita aqui.
+Este pacote usa imagens oficiais existentes: editar YAML/Caddyfile não exige compilar o backend ou o frontend. Para alterações de código do front, o fluxo será editar localmente, testar, construir uma imagem personalizada com tag de versão e distribuí-la aos servidores por registro ou `docker save`/`docker load`. Essa nova imagem é uma etapa separada da implantação descrita aqui.
 
 O perfil do participante deve ser configurado corretamente em cada máquina. Bancos e identidades independentes são necessários mesmo quando as máquinas usam a mesma imagem.
 
@@ -425,7 +381,6 @@ Registre para A e para B:
 
 - IP e hostname reais.
 - Resultado de `docker version` e `docker compose version`.
-- Resultado de `hello-world`.
 - Quatro serviços em execução e banco saudável.
 - Interface aberta no IP correto, com o título do participante correspondente.
 - Endereço DSP anunciado usando IP e porta reais.
@@ -442,7 +397,6 @@ A configuração utiliza **HTTP**, `sovity-mock-iam`, PostgreSQL 17 e imagens So
 - [Compose de referência da demonstração Sovity](https://github.com/sovity/edc-ce/blob/main/docs/deployment-guide/goals/local-demo-ce/docker-compose.yaml)
 - [Configuração dos conectores e endpoints](https://github.com/sovity/edc-ce/blob/main/docs/deployment-guide/config/connector-ce/README.md)
 - [Control plane com data plane integrado](https://github.com/sovity/edc-ce/blob/main/docs/deployment-guide/goals/production-ce/cp-with-integrated-dp.md)
-- [Instalação oficial Docker no Ubuntu](https://docs.docker.com/engine/install/ubuntu/)
 - [Caddy: endereços e correspondência de host](https://caddyserver.com/docs/caddyfile/concepts#addresses)
 - [Docker Compose: iniciar e recriar serviços](https://docs.docker.com/reference/cli/docker/compose/up/)
 
